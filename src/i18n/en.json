@@ -195,5 +195,7 @@
   "guiado_acrescimo_um_por_lanche": "😕 Here I can only add *1 extra {ingrediente}* per sandwich — I added 1.",
   "guiado_so_retirada": "Right now we are only doing *pickup*: {endereco}. 🏪",
   "guiado_so_retirada_sem_endereco": "Right now we are only doing *pickup*. 🏪",
-  "guiado_so_entrega": "Right now we are only doing *delivery*. 🛵"
+  "guiado_so_entrega": "Right now we are only doing *delivery*. 🛵",
+  "guiado_ola": "Hi! 😊",
+  "guiado_o_que_vai_querer": "What would you like today?"
 }

@@ -195,5 +195,7 @@
   "guiado_acrescimo_um_por_lanche": "😕 Por aquí solo puedo anotar *1 extra de {ingrediente}* por sándwich — quedó 1.",
   "guiado_so_retirada": "Por ahora solo tenemos *retiro en el local*: {endereco}. 🏪",
   "guiado_so_retirada_sem_endereco": "Por ahora solo tenemos *retiro en el local*. 🏪",
-  "guiado_so_entrega": "Por ahora solo tenemos *entrega a domicilio*. 🛵"
+  "guiado_so_entrega": "Por ahora solo tenemos *entrega a domicilio*. 🛵",
+  "guiado_ola": "¡Hola! 😊",
+  "guiado_o_que_vai_querer": "¿Qué vas a querer hoy?"
 }

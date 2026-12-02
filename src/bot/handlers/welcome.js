@@ -192,7 +192,16 @@ async function handle(session, text, send) {
   };
 
   const guiado = require('../../ai/guiado');
-  const tratou = (guiado.ligado() && await guiado.atender(session, text, comSaudacao)) ||
+  // Primeira mensagem da conversa: se o fluxo guiado não entender nada, ele
+  // pergunta "O que vai querer hoje?" em vez de "Não entendi" ("Oka", 01/12).
+  session.primeiraMensagem = true;
+  let tratouGuiado;
+  try {
+    tratouGuiado = guiado.ligado() && await guiado.atender(session, text, comSaudacao);
+  } finally {
+    delete session.primeiraMensagem;
+  }
+  const tratou = tratouGuiado ||
     await agente.conversar(session, text, comSaudacao) ||
     // Provedor indisponível: pedidos inequívocos ainda entram, mas esta é rede,
     // não a primeira escolha para texto livre.

@@ -1523,6 +1523,11 @@ function simEntrega(lang, texto) {
   return perguntaSeEntrega && delivery.getCities().some((c) => c.active !== false) ? `${t(lang, 'guiado_sim_entrega')} ` : '';
 }
 
+/** "O que vai querer hoje?" com o convite para o site, como nas boas-vindas. */
+function oQueVaiQuerer(lang) {
+  return require('../services/site-link').acrescentar(t(lang, 'guiado_o_que_vai_querer'), 'boas_vindas', lang);
+}
+
 /** "No momento estamos só com retirada no balcão (endereço)." */
 function soRetirada(lang) {
   const end = delivery.enderecoRetirada();
@@ -1758,6 +1763,12 @@ async function responder(sess, resultado, plano, leitura, texto, send) {
     return;
   }
 
+  // "Ola" no meio da conversa (01/12): cumprimenta e segue a etapa, em vez de
+  // "Não entendi". Só quando a mensagem é só a saudação — com pedido junto, nada muda.
+  if (!partes.length && require('../services/saudacao').ehSoSaudacao(texto)) {
+    partes.push(t(lang, 'guiado_ola'));
+    if (!proxima) partes.push(oQueVaiQuerer(lang));
+  }
   if (proxima) partes.push(proxima);
   if (!partes.length) {
     // "ou escolha pelo menu digital" com o link do site, no lugar do "escreva
@@ -1768,6 +1779,10 @@ async function responder(sess, resultado, plano, leitura, texto, send) {
     } else if (require('../services/saudacao').ehSoIntencaoDePedido(texto)) {
       // "Quero fazer um pedido" sem lanche: convite, não "Não entendi" (14/11).
       partes.push(linkSite ? t(lang, 'guiado_pode_pedir_site', { link: linkSite }) : t(lang, 'guiado_pode_pedir'));
+    } else if (sess.primeiraMensagem) {
+      // Primeira mensagem que não dá para entender ("Oka", 01/12): a saudação
+      // já foi, então "O que vai querer hoje?" em vez de "Não entendi".
+      partes.push(oQueVaiQuerer(lang));
     } else {
       partes.push(linkSite ? t(lang, 'guiado_nao_entendi_site', { link: linkSite }) : t(lang, 'guiado_nao_entendi'));
     }

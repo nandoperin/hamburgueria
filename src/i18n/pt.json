@@ -196,5 +196,7 @@
   "guiado_acrescimo_um_por_lanche": "😕 Por aqui consigo anotar só *1 acréscimo de {ingrediente}* em cada lanche — ficou 1.",
   "guiado_so_retirada": "No momento estamos só com *retirada no balcão*: {endereco}. 🏪",
   "guiado_so_retirada_sem_endereco": "No momento estamos só com *retirada no balcão*. 🏪",
-  "guiado_so_entrega": "No momento estamos só com *entrega*. 🛵"
+  "guiado_so_entrega": "No momento estamos só com *entrega*. 🛵",
+  "guiado_ola": "Olá! 😊",
+  "guiado_o_que_vai_querer": "O que vai querer hoje?"
 }
