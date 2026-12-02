@@ -73,7 +73,7 @@ async function confirmarPedido(method) {
   await order.createOrderAndPay(sess, async (t) => saidas.push(t), method);
   return saidas.join('\n');
 }
-const LINK = 'https://pointburgerjg.com/pedido.html?origem=whatsapp';
+const LINK = 'https://www.pointburgerjg.com/pedido';
 
 (async () => {
   // Site desligado: nada muda.

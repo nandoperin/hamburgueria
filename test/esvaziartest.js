@@ -88,13 +88,13 @@ const tirarCoca = ['Nao precisa da coca nao', { correcoes: [{ acao: 'tirar', lin
   process.env.PEDIR_ATIVO = 'on';
   ({ r } = await conversa([['Boa noite', {}], ['blablabla', {}]]));
   checar(/Não entendi\. Me diz o nome do lanche que vai querer 🍔 ou escolha pelo menu digital:/.test(r) &&
-    r.includes('https://pointburgerjg.com/pedido.html?origem=whatsapp') && !/escreva \*menu\*/.test(r),
+    r.includes('https://www.pointburgerjg.com/pedido') && !/escreva \*menu\*/.test(r),
     'site ligado: "Não entendi" com o link do menu digital no lugar do "escreva menu"');
 
   // Batata frita: o "menu digital" é o site, não o catálogo quebrado (07/11).
   require(`${PROJECT}/src/bot/notify`).registerRich({ catalogLink: () => 'https://wa.me/c/15550000000' });
   ({ r } = await conversa([['Boa noite', {}], ['Vcs tem batata frita?', {}]]));
-  checar(/Não vendemos Batata Frita/.test(r) && r.includes('Escolha pelo menu digital:\nhttps://pointburgerjg.com/pedido.html?origem=whatsapp') &&
+  checar(/Não vendemos Batata Frita/.test(r) && r.includes('Escolha pelo menu digital:\nhttps://www.pointburgerjg.com/pedido') &&
     !r.includes('wa.me/c/'), 'batata frita: link do site no lugar do catálogo');
   delete process.env.PEDIR_ATIVO;
   ({ r } = await conversa([['Boa noite', {}], ['Vcs tem batata frita?', {}]]));

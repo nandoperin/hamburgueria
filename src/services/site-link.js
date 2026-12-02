@@ -4,16 +4,18 @@
  * confirmação do pedido. Só sugere — o cliente continua podendo pedir aqui.
  *
  * Desligado junto com a página: sem `PEDIR_ATIVO`, ninguém recebe link para
- * um site que não aceita pedido. O `?origem=whatsapp` é o que deixa contar,
- * no `!relatorio`, quantos pedidos do site vieram do convite.
+ * um site que não aceita pedido.
+ *
+ * O link vai limpo, sem `?origem=whatsapp` (dono, 01/12: não precisa contar
+ * se o pedido do site veio do convite do bot).
  */
-const PADRAO = 'https://pointburgerjg.com/pedido.html';
+const PADRAO = 'https://www.pointburgerjg.com/pedido';
 
 function url() {
   if (!/^(1|true|sim|on)$/i.test(process.env.PEDIR_ATIVO || '')) return null;
   const base = String(process.env.PEDIR_SITE_URL || PADRAO).trim();
   if (!/^https:\/\//.test(base)) return null;
-  return `${base}${base.includes('?') ? '&' : '?'}origem=whatsapp`;
+  return base;
 }
 
 const FRASES = {
