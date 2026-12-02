@@ -38,6 +38,26 @@ const RECONNECT_MAX_ATTEMPTS = 8;
 let sock;
 let reconnectAttempts = 0;
 
+// Depois de um 405 ou de esgotar as tentativas, o bot desistia e esperava
+// alguém reiniciar: em 30/11 ficou 24 h sem WhatsApp (dono, 01/12). Agora tenta
+// de novo, devagar — 30 min é longe o bastante para não piorar um bloqueio de IP.
+const RETENTATIVA_LONGA_MS = 30 * 60 * 1000;
+let retentativaLonga = null;
+
+function agendarRetentativaLonga(motivo) {
+  if (retentativaLonga) return;
+  log.warn({ evt: 'conexao', motivo, emMinutos: RETENTATIVA_LONGA_MS / 60000 },
+    `nova tentativa de conexão em ${RETENTATIVA_LONGA_MS / 60000} min`);
+  retentativaLonga = setTimeout(() => {
+    retentativaLonga = null;
+    reconnectAttempts = 0;
+    start().catch((err) => {
+      log.error({ evt: 'conexao', err }, 'falha na nova tentativa de conexão');
+      agendarRetentativaLonga('falha_ao_iniciar');
+    });
+  }, RETENTATIVA_LONGA_MS);
+}
+
 function nextReconnectDelay() {
   const delay = Math.min(
     RECONNECT_BASE_MS * 2 ** reconnectAttempts,
@@ -492,6 +512,7 @@ async function start() {
         productDelete: ids => catalogSocket.productDelete(ids),
       });
       reconnectAttempts = 0;
+      if (retentativaLonga) { clearTimeout(retentativaLonga); retentativaLonga = null; }
       // Conectado, o QR guardado é credencial sem uso — some da memória e da
       // página no mesmo instante.
       esquecerQr();
@@ -520,6 +541,7 @@ async function start() {
             'de IP por excesso de tentativas. Aguarde algumas horas, ou tente ' +
             'por outra rede (hotspot do celular).'
         );
+        agendarRetentativaLonga('405');
         return;
       }
 
@@ -537,6 +559,7 @@ async function start() {
           { evt: 'conexao', tentativas: RECONNECT_MAX_ATTEMPTS },
           `desisti após ${RECONNECT_MAX_ATTEMPTS} tentativas — reinicie manualmente`
         );
+        agendarRetentativaLonga('tentativas_esgotadas');
         return;
       }
 
