@@ -394,6 +394,34 @@ async function pedirCodigoDePareamento(state) {
   }
 }
 
+/**
+ * Confirma (ack) as stanzas `<status>` que o WhatsApp passou a mandar soltas.
+ *
+ * Defeito do Baileys 7.0.0-rc14 (issue #2858, correção no PR #2883 ainda não
+ * publicada): sem o ack, o servidor derruba a conexão a cada ~50 min com 500
+ * (badSession), reenvia a mesma stanza ao reconectar, e com o tempo a sessão
+ * para de receber mensagens — o bot ficava "conectado" e mudo (30/11 a 03/12,
+ * três dias seguidos). Mesmo ack que o PR faz; sai quando o Baileys corrigir.
+ */
+function confirmarStatus(socket) {
+  if (!socket?.ws?.on || typeof socket.sendNode !== 'function') return;
+  let primeira = true;
+  socket.ws.on('CB:status', (node) => {
+    const a = node?.attrs || {};
+    if (!a.id || !a.from) return;
+    const stanza = { tag: 'ack', attrs: { id: a.id, to: a.from, class: 'status' } };
+    if (a.participant) stanza.attrs.participant = a.participant;
+    if (a.recipient) stanza.attrs.recipient = a.recipient;
+    if (a.type) stanza.attrs.type = a.type;
+    Promise.resolve(socket.sendNode(stanza)).then(() => {
+      if (primeira) {
+        primeira = false;
+        log.info({ evt: 'conexao' }, 'status do WhatsApp confirmado (correção Baileys #2883)');
+      }
+    }).catch((err) => log.warn({ evt: 'conexao', err }, 'falha ao confirmar status do WhatsApp'));
+  });
+}
+
 async function start() {
   // Cada tentativa de conexão começa sem veredito sobre o código. Sem este
   // reset, uma falha isolada prendia o bot no QR para sempre (ver `codigoEmitido`).
@@ -410,6 +438,7 @@ async function start() {
   });
 
   sock.ev.on('creds.update', saveCreds);
+  confirmarStatus(sock);
 
   const sendMessage = async (phone, text) => {
     await sock.sendMessage(toJid(phone), { text });
