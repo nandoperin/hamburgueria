@@ -7,6 +7,7 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   downloadMediaMessage,
 } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode-terminal');
@@ -422,13 +423,39 @@ function confirmarStatus(socket) {
   });
 }
 
+/**
+ * A versão do WhatsApp Web que o bot anuncia na conexão.
+ *
+ * Primeiro a do próprio web.whatsapp.com (`fetchLatestWaWebVersion`). Em
+ * 05/12/2026 o `fetchLatestBaileysVersion` passou a dar 404 (o arquivo que ele
+ * lê no GitHub sumiu) e caía na versão embutida, de julho: o WhatsApp recusava
+ * toda conexão nova com 405, e cada deploy ou reinício deixava o bot fora.
+ */
+async function versaoDoWhatsAppWeb() {
+  try {
+    if (typeof fetchLatestWaWebVersion === 'function') {
+      const web = await fetchLatestWaWebVersion({});
+      if (web?.isLatest && Array.isArray(web.version)) {
+        log.info({ evt: 'boot', versao: web.version.join('.') }, 'versão do WhatsApp Web');
+        return web.version;
+      }
+    }
+  } catch (_err) {
+    // segue para a reserva
+  }
+  const { version, isLatest } = await fetchLatestBaileysVersion();
+  log.warn({ evt: 'boot', versao: version.join('.'), atual: Boolean(isLatest) },
+    'versão do WhatsApp Web pela reserva do Baileys');
+  return version;
+}
+
 async function start() {
   // Cada tentativa de conexão começa sem veredito sobre o código. Sem este
   // reset, uma falha isolada prendia o bot no QR para sempre (ver `codigoEmitido`).
   codigoEmitido = null;
 
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const { version } = await fetchLatestBaileysVersion();
+  const version = await versaoDoWhatsAppWeb();
 
   sock = makeWASocket({
     version,
