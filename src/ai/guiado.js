@@ -563,13 +563,18 @@ function separarParteDaLinha(plano, c, linha, muda, texto) {
 const TAMANHO_SEM_LATA = /\b(?:2|dois|1|um|1[.,]5|600)\s*(?:l|lt|lts|litros?|ml)\b|\blitr(?:o|os|ao|aozinho)\b|\bks\b|\bgarraf(?:a|as|inha|inhas)\b|\bpet\b/;
 const FALA_REFRIGERANTE = /\b(?:coca|cocas|coca\s*cola|guarana|fanta|sprite|pepsi|refri|refris|refrigerantes?|soda)\b/;
 
-function avisoSoLata(plano, leitura, texto, lang) {
+function avisoSoLata(plano, leitura, texto, lang, sess = null) {
   const fala = norm(texto || '');
   if (!TAMANHO_SEM_LATA.test(fala)) return;
-  const pediuBebida = FALA_REFRIGERANTE.test(fala) ||
+  // "Um refri 2 litros" → só lata; logo depois "2 litros ?" já não cita a
+  // bebida, mas é o mesmo assunto (05/12): vale o aviso dado há pouco.
+  const avisouHaPouco = sess?.ultimoAvisoSoLata && Date.now() - sess.ultimoAvisoSoLata < 10 * 60 * 1000;
+  const pediuBebida = FALA_REFRIGERANTE.test(fala) || avisouHaPouco ||
     (leitura.itens || []).some((i) => produtoPeloId(i.produto)?.category?.id === 'bebidas');
   if (!pediuBebida) return;
   plano.avisos.push(t(lang, 'guiado_so_lata'));
+  plano.soLata = true;
+  if (sess) sess.ultimoAvisoSoLata = Date.now();
   log.info({ evt: 'guiado', motivo: 'refrigerante_so_lata' }, 'pediu refrigerante em outro tamanho: avisado que é só lata');
 }
 
@@ -648,7 +653,7 @@ function validar(sess, leitura, texto, { citada = '' } = {}) {
   const lang = sess.lang || 'pt';
   const plano = { itens: [], correcoes: [], avisos: [], ambiguos: [], alvos: [], preparos: [] };
   const pendente = estado(sess).pendente;
-  avisoSoLata(plano, leitura, texto, lang);
+  avisoSoLata(plano, leitura, texto, lang, sess);
   retirarDoPedido(sess, leitura, texto);
   // "2 acréscimos de banana": o carrinho só guarda 1 de cada; avisa (21/11).
   for (const id of acrescimosRepetidos(texto)) {
@@ -1523,6 +1528,29 @@ function simEntrega(lang, texto) {
   return perguntaSeEntrega && delivery.getCities().some((c) => c.active !== false) ? `${t(lang, 'guiado_sim_entrega')} ` : '';
 }
 
+/**
+ * "Quanto ficou?" com o carrinho vazio: o total do último pedido deste
+ * telefone nas últimas 6 horas (cancelado ou recusado não conta). Null se não
+ * houver — aí a pergunta segue o caminho de sempre.
+ */
+async function totalDoUltimoPedido(sess, lang) {
+  try {
+    const [pedido] = await require('../db/queries').getOrdersByPhone(sess.phone, 1);
+    if (!pedido || ['cancelled', 'rejected'].includes(pedido.status)) return null;
+    if (Date.now() - new Date(pedido.created_at).getTime() > 6 * 60 * 60 * 1000) return null;
+    const taxa = Number(pedido.delivery_fee) || 0;
+    log.info({ evt: 'guiado', pergunta: 'total_ultimo_pedido', pedido: pedido.id }, 'total do último pedido respondido pelo banco');
+    return t(lang, 'guiado_total_ultimo_pedido', {
+      pedido: pedido.id,
+      total: Number(pedido.total).toFixed(2),
+      taxa: taxa ? t(lang, 'guiado_total_com_entrega', { taxa: taxa.toFixed(2) }) : '',
+    });
+  } catch (err) {
+    log.error({ evt: 'guiado', err }, 'falha ao buscar o último pedido');
+    return null;
+  }
+}
+
 /** "O que vai querer hoje?" com o convite para o site, como nas boas-vindas. */
 function oQueVaiQuerer(lang) {
   return require('../services/site-link').acrescentar(t(lang, 'guiado_o_que_vai_querer'), 'boas_vindas', lang);
@@ -1609,7 +1637,16 @@ async function responderPergunta(sess, pergunta, texto) {
         // Bacon?" continua fora — é o preço de um produto.
         const totalDoPedido = /\bquanto\s+(?:que\s+)?(?:ficaria|seria|daria|sairia|fica|ficou|vai ficar|vai dar|vai sair|deu|da)\b|\b(?:o|qual o|qual e o|me passa o|me manda o)\s+(?:valor\s+)?total\b/.test(pergN) &&
           !/\bquanto\s+(?:que\s+)?(?:custa|e|sai)\s+(?:o|a|um|uma|cada)\b/.test(pergN);
-        if ((sess.cart || []).length && ((!produtosExatos(texto || '').length &&
+        // "No total ficar quantos?", "ficou 34 então?", "Cuánto es" (05/12).
+        const pedeTotal = !produtosExatos(texto || '').length &&
+          /\b(?:valor|total|quanto (?:que )?(?:ficou|fica|ficar|ficaria|deu|da|e|sai|saiu|vai dar|vai ficar|devo|tenho que pagar)|ficou \d+|ficar quantos?|cuanto (?:es|sale|queda|seria|cuesta)|how much)\b/.test(pergN);
+        if (pedeTotal && !(sess.cart || []).length) {
+          // Carrinho vazio: a cliente pergunta do pedido que já fechou (as duas
+          // de 03/12 escreveram numa conversa nova). O total gravado no banco.
+          const resposta = await totalDoUltimoPedido(sess, lang);
+          if (resposta) return resposta;
+        }
+        if ((sess.cart || []).length && (pedeTotal || (!produtosExatos(texto || '').length &&
             /\b(?:valor|total|quanto (?:ficou|fica|deu|da|vai dar|vai ficar|e|sai|saiu|tenho que pagar|devo)|qual o preco|quanto custa tudo)\b/.test(pergN)) ||
             totalDoPedido)) {
           const order = require('../bot/handlers/order');
@@ -1719,6 +1756,11 @@ async function responder(sess, resultado, plano, leitura, texto, send) {
       partes.push(linkSite ? t(lang, 'guiado_temos_sim_site', { produtos, link: linkSite }) : t(lang, 'guiado_temos_sim', { produtos }));
     }
     log.info({ evt: 'guiado', pergunta: 'vende', produtos: citados.map((i) => i.id) }, '"vocês vendem...?" respondido pelo cardápio');
+  } else if (leitura.pergunta === 'outra' &&
+      (plano.soLata || require('../services/saudacao').ehSoSaudacao(texto))) {
+    // "2 litros ?" já ouviu "só lata"; "Olá boa noite!!" marcada como pergunta
+    // recebe o "Olá!" logo abaixo. Nenhuma das duas vai para a equipe (05/12).
+    log.info({ evt: 'guiado', motivo: 'pergunta_respondida_pelo_cardapio' }, 'pergunta "outra" já respondida (só lata ou saudação)');
   } else if (leitura.pergunta === 'outra' && !String(texto || '').includes('?') &&
       (plano.semEstoque?.size || plano.ambiguos.length || resultado.carrinhoMudou)) {
     // "brigadeiro" sozinho (22/11): a leitora não vê o que está fora de venda e

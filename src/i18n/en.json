@@ -197,5 +197,7 @@
   "guiado_so_retirada_sem_endereco": "Right now we are only doing *pickup*. 🏪",
   "guiado_so_entrega": "Right now we are only doing *delivery*. 🛵",
   "guiado_ola": "Hi! 😊",
-  "guiado_o_que_vai_querer": "What would you like today?"
+  "guiado_o_que_vai_querer": "What would you like today?",
+  "guiado_total_ultimo_pedido": "Your order *#{pedido}* came to *${total}*{taxa}.",
+  "guiado_total_com_entrega": " (including ${taxa} delivery)"
 }

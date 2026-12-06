@@ -198,5 +198,7 @@
   "guiado_so_retirada_sem_endereco": "No momento estamos só com *retirada no balcão*. 🏪",
   "guiado_so_entrega": "No momento estamos só com *entrega*. 🛵",
   "guiado_ola": "Olá! 😊",
-  "guiado_o_que_vai_querer": "O que vai querer hoje?"
+  "guiado_o_que_vai_querer": "O que vai querer hoje?",
+  "guiado_total_ultimo_pedido": "Seu pedido *#{pedido}* ficou em *${total}*{taxa}.",
+  "guiado_total_com_entrega": " (já com ${taxa} de entrega)"
 }
