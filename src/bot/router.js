@@ -591,6 +591,9 @@ async function rotear(phone, text, send, opcoes = {}) {
     // antigo, sem ferramentas, inventou um "Pedido #160" com lanche que não
     // existe e mandou JSON de ferramenta ao cliente. As respostas são fixas.
     if (ia.habilitada() && !require('../ai/guiado').ligado() && await agente.conversarPagamento(sess, body, send)) return;
+    // Observação sobre o pedido ("entregar às 11"): equipe + impressora (13/12).
+    if (!MAIS_ITENS_RE.test(body) &&
+        await require('../services/observacao-pedido').tratarPedidoFechado(sess, body, send)) return;
     await send(MAIS_ITENS_RE.test(body)
       ? t(sess.lang, 'payment_pending_more', { order_id: sess.orderId || '' })
       : t(sess.lang, 'payment_pending_waiting', { order_id: sess.orderId || '' }));
@@ -598,6 +601,11 @@ async function rotear(phone, text, send, opcoes = {}) {
   }
 
   if (await require('../services/pedido-texto').atender(sess, body, send)) return;
+
+  // Pedido fechado e pago: observação vai para a equipe e sai impressa com o
+  // número do pedido, em vez da frase pronta (#1365, 10/12).
+  if (sess.state === 'ORDER_COMPLETE' &&
+      await require('../services/observacao-pedido').tratarPedidoFechado(sess, body, send)) return;
 
   try {
     switch (sess.state) {

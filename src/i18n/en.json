@@ -199,5 +199,8 @@
   "guiado_ola": "Hi! 😊",
   "guiado_o_que_vai_querer": "What would you like today?",
   "guiado_total_ultimo_pedido": "Your order *#{pedido}* came to *${total}*{taxa}.",
-  "guiado_total_com_entrega": " (including ${taxa} delivery)"
+  "guiado_total_com_entrega": " (including ${taxa} delivery)",
+  "observacao_anotada": "📝 Noted and passed to the team for order *#{order_id}*: \"{texto}\"\n\nFor a new order, type *0*.",
+  "observacao_ja_passada": "✅ Already passed to the team for order *#{order_id}*. They will take care of it.",
+  "observacao_anotada_pendente": "📝 Noted: \"{texto}\". I will pass it to the team with your order."
 }

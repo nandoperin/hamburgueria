@@ -743,6 +743,10 @@ async function createOrderAndPay(session, send, method = 'zelle', changeFor = nu
       total: session.total,
     });
     session.orderId = order.id;
+    // "Cobrar separado" dito durante a montagem: agora com o número do pedido,
+    // para a equipe e para a cozinha (13/12). Falhar aqui não derruba o pedido.
+    require('../../services/observacao-pedido').aoCriarPedido(session, order)
+      .catch((err) => log.error({ evt: 'observacao', err }, 'falha ao encaminhar observação do pedido'));
 
     // A partir daqui toda linha desta conversa leva o número do pedido — é o
     // que liga o relato do cliente ("o #31 não chegou") ao que aconteceu antes.

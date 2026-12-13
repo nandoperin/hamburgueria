@@ -655,6 +655,13 @@ function validar(sess, leitura, texto, { citada = '' } = {}) {
   const pendente = estado(sess).pendente;
   avisoSoLata(plano, leitura, texto, lang, sess);
   retirarDoPedido(sess, leitura, texto);
+  // "Cobrar separado" / "Zelle cada um" (#1365, 10/12): anota e segue para a
+  // equipe e a cozinha junto com o pedido. O pedido em si não muda.
+  const obs = require('../services/observacao-pedido');
+  if (obs.ehPagarSeparado(texto) && obs.anotarParaOPedido(sess, texto)) {
+    plano.avisos.push(t(lang, 'observacao_anotada_pendente', { texto: String(texto).replace(/\s+/g, ' ').trim().slice(0, 300) }));
+    log.info({ evt: 'observacao', motivo: 'pagar_separado' }, 'pagamento separado anotado para o pedido');
+  }
   // "2 acréscimos de banana": o carrinho só guarda 1 de cada; avisa (21/11).
   for (const id of acrescimosRepetidos(texto)) {
     plano.avisos.push(t(lang, 'guiado_acrescimo_um_por_lanche', { ingrediente: modifiers.nomeDe(id, lang) }));

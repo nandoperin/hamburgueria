@@ -550,7 +550,30 @@ function buildEscPosTicketWithCopies(order, payment) {
   ).join('');
 }
 
+/**
+ * Observação do cliente sobre um pedido (dono, 13/12): "Entregar apenas às
+ * 11:00", "cobrar separado". Sai com o número do pedido em letra grande para a
+ * cozinha juntar com a comanda.
+ */
+function buildObservacao({ pedidoId, cliente, texto }) {
+  const corpo = ascii(String(texto || '')).replace(/\s+/g, ' ').trim();
+  return fecharPagina([
+    '='.repeat(WIDTH),
+    ampSeDer(centroSeDer('OBSERVACAO', 2), 2, 2),
+    ampSeDer(centroSeDer(`PEDIDO #${pedidoId}`, 2), 2, 2),
+    '='.repeat(WIDTH),
+    '',
+    ...wrap(`"${corpo}"`, WIDTH),
+    '',
+    '-'.repeat(WIDTH),
+    ...(cliente ? [`Cliente: ${ascii(cliente)}`] : []),
+    carimboDeHora(),
+    '='.repeat(WIDTH),
+  ]);
+}
+
 module.exports = {
+  buildObservacao,
   buildTicket,
   buildEscPosTicketWithCopies,
   buildTestPage,

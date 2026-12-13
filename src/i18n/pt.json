@@ -200,5 +200,8 @@
   "guiado_ola": "Olá! 😊",
   "guiado_o_que_vai_querer": "O que vai querer hoje?",
   "guiado_total_ultimo_pedido": "Seu pedido *#{pedido}* ficou em *${total}*{taxa}.",
-  "guiado_total_com_entrega": " (já com ${taxa} de entrega)"
+  "guiado_total_com_entrega": " (já com ${taxa} de entrega)",
+  "observacao_anotada": "📝 Anotei e passei para a equipe do pedido *#{order_id}*: \"{texto}\"\n\nSe for um pedido novo, digite *0*.",
+  "observacao_ja_passada": "✅ Já passei para a equipe do pedido *#{order_id}*. Eles vão cuidar disso.",
+  "observacao_anotada_pendente": "📝 Anotei: \"{texto}\". Passo para a equipe junto com o pedido."
 }
