@@ -34,6 +34,9 @@ h2{font-size:.75rem;text-transform:uppercase;letter-spacing:.09em;color:var(--su
 .linha input[type=text]{flex:1;min-width:0}
 .linha input[type=tel]{flex:1;min-width:0}
 .dica{font-size:.8rem;color:var(--suave);margin:.35rem 0}
+.conversa-rolagem{margin-top:.6rem;display:flex;flex-direction:column;gap:.4rem;max-height:60vh;
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:.5rem;
+  border:1px solid var(--linha);border-radius:10px;background:var(--bg)}
 input,select,textarea{background:var(--bg);color:var(--tinta);border:1px solid var(--linha);
   border-radius:8px;padding:.45rem .6rem;font:inherit;font-size:.92rem}
 input[type=number]{width:5.5rem;text-align:right}
@@ -1016,12 +1019,16 @@ async function renderConversas(main) {
 
   for (const c of conversas) {
     const quando = new Date(c.criada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const total = (c.mensagens || []).length;
     const card = el('div', { cls: 'card' },
       el('div', { cls: 'linha' },
         el('b', {}, '+' + c.phone),
+        el('span', { style: 'color:var(--suave);font-size:.75rem' }, total + (total === 1 ? ' mensagem' : ' mensagens')),
         el('span', { style: 'color:var(--suave);font-size:.8rem;margin-left:auto' }, quando)));
 
-    const balaos = el('div', { style: 'margin-top:.6rem;display:flex;flex-direction:column;gap:.4rem' });
+    // A conversa inteira numa caixa de altura fixa, com rolagem própria (dono,
+    // 13/12): antes cada conversa esticava a página e as de baixo sumiam longe.
+    const balaos = el('div', { cls: 'conversa-rolagem' });
     for (const m of c.mensagens || []) {
       const doCliente = m.de === 'cliente';
       const balao = el('div', { style:
