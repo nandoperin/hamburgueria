@@ -428,6 +428,16 @@ function esquecidosPelaLeitora(leitura, texto, sess) {
     const linha = norm(bruta).trim();
     if (!linha || NAO_E_PEDIDO.test(linha)) continue;
     if (ehPerguntaSeVende(linha)) continue;
+    // "1 x bacon" de novo com o resumo na tela (12/12, 17814993946) é repetir o
+    // pedido, não pedir mais um: virava 2. Para somar, "mais 1 x bacon".
+    if ((sess?.state === 'CONFIRM' || sess?.escolhaItensConcluida) && !/\b(?:mais|outro|outra|adiciona|acrescenta|tambem|\+)\b/.test(linha)) {
+      const exatosLinha = produtosExatos(linha);
+      const noCarrinho = new Set((sess?.cart || []).map(produtoDaLinha));
+      if (exatosLinha.length && exatosLinha.every((p) => noCarrinho.has(p.id))) {
+        log.info({ evt: 'guiado', motivo: 'repetiu_item_no_resumo', linha }, 'item repetido no resumo: não soma');
+        continue;
+      }
+    }
     const exatos = produtosExatos(linha);
     const familia = familiaDe(linha);
     const opcoes = exatos.length ? exatos.map((i) => i.id) : familia ? opcoesDaFamilia(familia.categoria) : [];
@@ -649,12 +659,34 @@ function retirarDoPedido(sess, leitura, texto) {
   }
 }
 
+/**
+ * "Somente um", "só quero 2", "apenas 3" com um lanche só no carrinho (dono,
+ * 13/12; 12/12, 17814993946: ficou com 2 X Bacon querendo 1). A quantidade
+ * daquela linha passa a ser a dita. Com mais de uma linha, não adivinha.
+ */
+const SOMENTE_QTD = /^(?:(?:eu\s+)?(?:so|somente|apenas|e so)(?:\s+(?:quero|queria|vou querer))?|(?:quero|queria|vou querer)\s+(?:so|somente|apenas))\s+(\d{1,2}|um|uma|dois|duas|tres|quatro|cinco|seis)(?:\s+(?:lanche|lanches|unidade|unidades|mesmo|por favor|pf|\S+))?$/;
+function somenteQuantidade(sess, leitura, texto) {
+  const linhas = sess.cart || [];
+  if (linhas.length !== 1) return;
+  const m = norm(texto || '').trim().match(SOMENTE_QTD);
+  if (!m) return;
+  // Um nome de produto no fim que não é o do carrinho: é outro pedido, não a quantidade.
+  const cita = produtosExatos(texto || '');
+  if (cita.length && !cita.some((p) => p.id === produtoDaLinha(linhas[0]))) return;
+  const qtd = EXTENSO[m[1]] || Number(m[1]);
+  if (!qtd || qtd === linhas[0].qty) return;
+  leitura.correcoes = [{ acao: 'quantidade', linha: linhas[0].id, qtd, sem: [], com: [], trecho: String(texto).trim(), linhaCerta: true }];
+  leitura.itens = [];
+  log.info({ evt: 'guiado', motivo: 'somente_quantidade', qtd }, '"somente N": quantidade ajustada');
+}
+
 function validar(sess, leitura, texto, { citada = '' } = {}) {
   const lang = sess.lang || 'pt';
   const plano = { itens: [], correcoes: [], avisos: [], ambiguos: [], alvos: [], preparos: [] };
   const pendente = estado(sess).pendente;
   avisoSoLata(plano, leitura, texto, lang, sess);
   retirarDoPedido(sess, leitura, texto);
+  somenteQuantidade(sess, leitura, texto);
   // "Cobrar separado" / "Zelle cada um" (#1365, 10/12): anota e segue para a
   // equipe e a cozinha junto com o pedido. O pedido em si não muda.
   const obs = require('../services/observacao-pedido');

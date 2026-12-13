@@ -717,6 +717,18 @@ async function createOrderAndPay(session, send, method = 'zelle', changeFor = nu
     return;
   }
 
+  // Entrega sem cidade ou endereço não vira pedido (12/12, 17814993946): ele
+  // trocou para entrega no resumo, disse "Sim" e o pedido quebrou. Volta a
+  // pedir o que falta, sem criar nada.
+  if (session.orderType === 'delivery' && (!session.city || !session.address)) {
+    log.warn({ evt: 'pedido', cidade: Boolean(session.city), endereco: Boolean(session.address) },
+      'confirmação de entrega sem cidade/endereço: volta a coletar');
+    session.state = 'ORDER';
+    const proxima = require('../../ai/tools').mensagemColeta(session);
+    await send(proxima || t(lang, 'collect_address'));
+    return;
+  }
+
   try {
     const customer = await db.upsertCustomer({
       phone: session.phone,
