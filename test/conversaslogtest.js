@@ -61,7 +61,7 @@ checar(
 );
 
 const consultas = fs.readFileSync(require.resolve('../src/db/queries'), 'utf8');
-checar(/LIMITE_CONVERSAS_SALVAS = 30/.test(consultas), 'banco conserva 30 conversas para os testes');
-checar(/LIMITE_CONVERSAS_PAINEL = 6/.test(consultas), 'painel continua mostrando só 6 conversas');
+checar(/LIMITE_CONVERSAS_SALVAS = 15/.test(consultas), 'banco conserva 15 conversas (dono, 13/12)');
+checar(/LIMITE_CONVERSAS_PAINEL = 10/.test(consultas), 'painel mostra as 10 mais recentes (dono, 13/12)');
 
 console.log('\n\x1b[32mconversaslogtest: tudo passou.\x1b[0m');

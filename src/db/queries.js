@@ -177,11 +177,11 @@ async function limparAcessosPainelExpirados() {
 
 // ------------------------------------------------------------ conversas_log
 
-const LIMITE_CONVERSAS_SALVAS = 30;
-const LIMITE_CONVERSAS_PAINEL = 6;
+const LIMITE_CONVERSAS_SALVAS = 15; // dono, 13/12 (era 30)
+const LIMITE_CONVERSAS_PAINEL = 10; // dono, 13/12 (era 6)
 
 /**
- * Grava uma conversa encerrada e apaga o que sobrar além das 30 mais
+ * Grava uma conversa encerrada e apaga o que sobrar além das 15 mais
  * recentes. As duas operações num só `await` (sem transação) são aceitáveis
  * aqui: na pior hipótese, uma gravação concorrente atrasa a limpeza por um
  * ciclo — não há corrupção de dado, só uma 31ª linha por um instante.
@@ -200,7 +200,7 @@ async function registrarConversa(phone, mensagens) {
 /**
  * Grava a conversa ainda em andamento (a cada 10 minutos, pelo fluxo guiado)
  * e devolve o id da linha. Com `id`, atualiza a mesma linha — uma conversa é
- * uma linha, não uma por gravação. Se a linha já saiu do limite de 30, entra
+ * uma linha, não uma por gravação. Se a linha já saiu do limite de 15, entra
  * de novo.
  */
 async function salvarConversaParcial(id, phone, mensagens) {

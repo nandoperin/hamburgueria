@@ -1,7 +1,7 @@
 const log = require('../log');
 
 /**
- * Guarda as últimas 6 conversas por IA para o dono revisar no painel.
+ * Guarda as últimas 15 conversas (o painel mostra 10) para o dono revisar no painel.
  *
  * O histórico que `ai/agente.js` mantém por telefone mistura fala real do
  * cliente com mensagens internas — contexto semeado, correções, o carrinho
