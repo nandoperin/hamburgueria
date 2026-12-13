@@ -20,6 +20,22 @@ const { t } = require('../i18n');
 const JANELA_MS = 60 * 60 * 1000;
 const MAX_TEXTO = 300;
 
+// Teto por pedido, contra quem manda mensagem atrás de mensagem (revisão de
+// segurança, 13/12): até 5 folhas na cozinha; depois só o WhatsApp da equipe,
+// até 10; acima disso, só "já passei". Por número do pedido, não por sessão —
+// a sessão expira e o contador não pode recomeçar com ela.
+const MAX_IMPRESSAS = 5;
+const MAX_AVISOS = 10;
+const porPedido = new Map();
+
+function contagem(pedidoId) {
+  if (!porPedido.has(pedidoId)) {
+    if (porPedido.size > 500) porPedido.delete(porPedido.keys().next().value);
+    porPedido.set(pedidoId, { impressas: 0, avisos: 0 });
+  }
+  return porPedido.get(pedidoId);
+}
+
 // Só cortesia: continua com a resposta de sempre, sem papel na cozinha.
 const CORTESIA = new RegExp('^(?:(?:' + [
   'ok', 'okay', 'okey', 'oka', 'oky', 'blz', 'beleza', 'obrigad[oa]s?', 'muito obrigad[oa]', 'obg', 'brigad[oa]',
@@ -53,20 +69,31 @@ function curto(texto) {
 
 /** Equipe no WhatsApp + papel na cozinha, ambos com o número do pedido. */
 async function encaminhar({ pedidoId, phone, cliente, texto }) {
+  const conta = contagem(pedidoId);
+  if (conta.avisos >= MAX_AVISOS) {
+    log.warn({ evt: 'observacao', pedido: pedidoId }, 'teto de observações do pedido: não encaminhada');
+    return 'teto';
+  }
+  const imprimir = conta.impressas < MAX_IMPRESSAS;
+  conta.avisos += 1;
   const quem = cliente ? `${cliente} (+${phone})` : `+${phone}`;
   const aviso = require('../texto').paraAdmin(
-    `📝 *OBSERVAÇÃO — PEDIDO #${pedidoId}*\n${quem}:\n"${texto}"\n\n_Também saiu impressa na cozinha._`
+    `📝 *OBSERVAÇÃO — PEDIDO #${pedidoId}*\n${quem}:\n"${texto}"\n\n` +
+      (imprimir ? '_Também saiu impressa na cozinha._' : `_Não impressa: já saíram ${MAX_IMPRESSAS} folhas deste pedido._`)
   );
   const envios = await Promise.all(notify.admins().map((a) => notify.send(a, aviso).catch(() => false)));
   let impresso = false;
-  try {
-    const printer = require('./printer');
-    impresso = Boolean(require('./printqueue').enfileirar({
-      gerar: () => printer.buildObservacao({ pedidoId, cliente, texto }),
-      descricao: `observação do #${pedidoId}`,
-    }));
-  } catch (err) {
-    log.error({ evt: 'observacao', pedido: pedidoId, err }, 'falha ao imprimir a observação');
+  if (imprimir) {
+    try {
+      const printer = require('./printer');
+      impresso = Boolean(require('./printqueue').enfileirar({
+        gerar: () => printer.buildObservacao({ pedidoId, cliente, texto }),
+        descricao: `observação do #${pedidoId}`,
+      }));
+      if (impresso) conta.impressas += 1;
+    } catch (err) {
+      log.error({ evt: 'observacao', pedido: pedidoId, err }, 'falha ao imprimir a observação');
+    }
   }
   log.info({ evt: 'observacao', pedido: pedidoId, equipe: envios.some(Boolean), impresso }, 'observação do cliente encaminhada');
   return envios.some(Boolean) || impresso;
@@ -92,6 +119,10 @@ async function tratarPedidoFechado(sess, texto, send) {
   const textoCurto = curto(texto);
   const foi = await encaminhar({ pedidoId: sess.orderId, phone: sess.phone, cliente: sess.name, texto: textoCurto });
   sess.observacoes = [...recentes, { n, em: Date.now() }].slice(-10);
+  if (foi === 'teto') {
+    await send(t(lang, 'observacao_ja_passada', { order_id: sess.orderId }));
+    return true;
+  }
   await send(t(lang, foi ? 'observacao_anotada' : 'atendimento_indisponivel', { order_id: sess.orderId, texto: textoCurto }));
   return true;
 }
@@ -115,4 +146,5 @@ async function aoCriarPedido(sess, order) {
   }
 }
 
-module.exports = { tratarPedidoFechado, anotarParaOPedido, aoCriarPedido, ehCortesia, ehPagarSeparado, normalizar };
+module.exports = { tratarPedidoFechado, anotarParaOPedido, aoCriarPedido, ehCortesia, ehPagarSeparado, normalizar,
+  MAX_IMPRESSAS, MAX_AVISOS };

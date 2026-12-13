@@ -106,6 +106,18 @@ const espera = () => new Promise((r) => setImmediate(r));
   ({ r } = await falar('coloca maionese verde extra no meu pedido'));
   checar(/Anotei e passei para a equipe do pedido \*#1365\*/.test(r) && impressos.length === 2, 'outra observação: segunda página impressa');
 
+  // Teto por pedido (revisão de segurança, 13/12): mensagens diferentes em
+  // sequência não viram folha atrás de folha nem aviso atrás de aviso.
+  impressos.length = 0; paraEquipe.length = 0;
+  // O anti-spam do bot (vazao) cala a 9ª mensagem seguida; zerado aqui para
+  // provar o teto sozinho.
+  const vazao = require(`${PROJECT}/src/bot/vazao`);
+  for (let i = 1; i <= 12; i += 1) { vazao.zerar(); ({ r } = await falar(`observação número ${'abcdefghijklmn'[i]}`)); }
+  // #1365 já tinha 2 folhas e 2 avisos: até 5 folhas e 10 avisos no total.
+  checar(impressos.length === 3, `no máximo ${5} folhas por pedido (saíram mais 3, total 5)`);
+  checar(paraEquipe.length === 8, `no máximo ${10} avisos à equipe por pedido (mais 8, total 10)`);
+  checar(/Já passei para a equipe do pedido \*#1365\*/.test(r), '   acima do teto: só "já passei"');
+
   // Pedido de Zelle esperando comprovante (PAYMENT_PENDING).
   await falar('Boa noite', {}, true);
   await falar('1 x tudo', { itens: [X('x_tudo', 1, '1 x tudo')] });
