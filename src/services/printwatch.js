@@ -185,8 +185,9 @@ function start() {
   if (timer) return;
 
   timer = setInterval(() => {
-    // Loja fechada há mais de 2 h: nada a vigiar (ver expediente.js).
-    if (!require('./expediente').deveVigiar()) return;
+    // Só com a loja aberta (dono, 13/12): fechada não há ninguém para ler o
+    // alerta, e 30 min depois de fechar o app da impressora dorme.
+    if (!require('./schedule').isOpen()) return;
     verificar().catch((err) =>
       log.error({ evt: 'impressao', err }, 'falha ao verificar a fila de impressão')
     );

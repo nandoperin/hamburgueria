@@ -1,6 +1,7 @@
 package com.pointburger.printer;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -17,6 +18,9 @@ import android.os.IBinder;
 import android.os.PowerManager;
 
 import org.json.JSONObject;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -33,6 +37,9 @@ import okhttp3.WebSocketListener;
 
 public class PrinterService extends Service {
     static final String ACTION_TEST = "com.pointburger.printer.TEST";
+    static final String ACTION_WAKE = "com.pointburger.printer.WAKE";
+    // Dormindo (loja fechada), confere a cada 30 min se abriu mais cedo.
+    private static final long CHECK_MS = 30L * 60L * 1000L;
     private static final String CHANNEL = "pointburger_print";
     private static final int NOTIFICATION_ID = 2107;
     private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
@@ -65,6 +72,13 @@ public class PrinterService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, notification("Conectando à fila..."));
+        if (intent != null && ACTION_WAKE.equals(intent.getAction())) {
+            if (wakeLock != null) wakeLock.acquire();
+            if (running) {
+                signals.offer("WAKE");
+                return START_STICKY;
+            }
+        }
         if (intent != null && ACTION_TEST.equals(intent.getAction())) {
             if (running) {
                 signals.offer("TEST");
@@ -134,6 +148,21 @@ public class PrinterService extends Service {
                     }
                     continue;
                 }
+                if (signal != null && signal.startsWith("SLEEP:")) {
+                    long acordarEm;
+                    try {
+                        acordarEm = Long.parseLong(signal.substring(6));
+                    } catch (NumberFormatException e) {
+                        continue;
+                    }
+                    // Esvazia a fila antes: nada fica esperando a loja abrir.
+                    drainQueue(token, printer);
+                    if (sleepUntil(acordarEm) && running && store.enabled()) {
+                        reconnectAttempt = 0;
+                        connectSocket(token);
+                    }
+                    continue;
+                }
                 if ("RECONNECT".equals(signal)) {
                     long delay = Math.min(30_000L, 1_000L << Math.min(reconnectAttempt++, 5));
                     Thread.sleep(delay);
@@ -169,8 +198,16 @@ public class PrinterService extends Service {
             }
 
             @Override public void onMessage(WebSocket socket, String text) {
-                if (webSocket == socket && text.length() <= 1024 && text.contains("\"print\"")) {
+                if (webSocket != socket || text.length() > 1024) return;
+                if (text.contains("\"print\"")) {
                     signals.offer("DRAIN");
+                } else if (text.contains("\"horario\"")) {
+                    try {
+                        JSONObject estado = new JSONObject(text);
+                        if (estado.optBoolean("dormir", false) && estado.optLong("acordarEm", 0) > 0) {
+                            signals.offer("SLEEP:" + estado.getLong("acordarEm"));
+                        }
+                    } catch (Exception ignored) { }
                 }
             }
 
@@ -243,6 +280,70 @@ public class PrinterService extends Service {
                 return;
             }
         }
+    }
+
+    /**
+     * Loja fechada (o servidor manda dormir 30 min depois de fechar): solta a
+     * conexão e o wake lock até 15 min antes de abrir, acordando a cada 30 min
+     * para conferir se a loja abriu mais cedo. Devolve false se parou de vez.
+     */
+    private boolean sleepUntil(long acordarEm) throws InterruptedException {
+        long ate = Math.min(acordarEm, System.currentTimeMillis() + CHECK_MS);
+        if (ate <= System.currentTimeMillis()) return true;
+        closeSocket();
+        show("Loja fechada — impressora descansando até " + hora(acordarEm));
+        scheduleWake(ate);
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        try {
+            while (running && store.enabled()) {
+                long falta = ate - System.currentTimeMillis();
+                if (falta <= 0) return true;
+                String s = signals.poll(falta, TimeUnit.MILLISECONDS);
+                if (s == null) continue;
+                if ("WAKE".equals(s)) return true;
+                if ("STOP".equals(s)) return false;
+                if ("TEST".equals(s)) {
+                    try {
+                        printTestPage();
+                    } catch (Exception e) {
+                        show("Falha no teste — confira o Bluetooth");
+                    }
+                }
+            }
+            return false;
+        } finally {
+            cancelWake();
+            if (wakeLock != null) wakeLock.acquire();
+        }
+    }
+
+    private PendingIntent wakeIntent() {
+        Intent wake = new Intent(this, PrinterService.class).setAction(ACTION_WAKE);
+        return PendingIntent.getService(this, 1, wake,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private void scheduleWake(long when) {
+        AlarmManager alarms = getSystemService(AlarmManager.class);
+        if (alarms == null) return;
+        try {
+            if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, wakeIntent());
+            } else {
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, wakeIntent());
+            }
+        } catch (SecurityException e) {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, wakeIntent());
+        }
+    }
+
+    private void cancelWake() {
+        AlarmManager alarms = getSystemService(AlarmManager.class);
+        if (alarms != null) alarms.cancel(wakeIntent());
+    }
+
+    private static String hora(long millis) {
+        return new SimpleDateFormat("HH:mm", Locale.US).format(new Date(millis));
     }
 
     private void closeSocket() {

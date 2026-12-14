@@ -42,6 +42,38 @@ function signal() {
   }
 }
 
+// ------------------------------------------------ dormir com a loja fechada
+//
+// Dono, 13/12: das 13h às 17h30, com a loja fechada, o app caía e voltava a
+// cada 1–2 minutos — o celular derruba a rede quando a tela apaga. Fechada há
+// 30 minutos, o servidor manda o app dormir até 15 minutos antes de abrir;
+// ele confere a cada 30 minutos (abrir mais cedo pelo painel) e, ao voltar,
+// esvazia a fila antes de dormir de novo. Loja aberta: nada muda.
+// O app antigo ignora esta mensagem: só reage a "print".
+const DORME_APOS_FECHAR_MS = 30 * 60 * 1000;
+const ACORDA_ANTES_MS = 15 * 60 * 1000;
+let ultimaVezAberto = Date.now();
+let vigiaHorario = null;
+
+function horario(agora = Date.now()) {
+  const schedule = require('./schedule');
+  if (schedule.isOpen()) {
+    ultimaVezAberto = agora;
+    return { type: 'horario', dormir: false };
+  }
+  if (agora - ultimaVezAberto < DORME_APOS_FECHAR_MS) return { type: 'horario', dormir: false };
+  const abre = schedule.proximaAbertura(new Date(agora));
+  const acordarEm = abre ? abre.getTime() - ACORDA_ANTES_MS : null;
+  if (!acordarEm || acordarEm <= agora) return { type: 'horario', dormir: false };
+  return { type: 'horario', dormir: true, acordarEm };
+}
+
+/** Só manda quando é para dormir: aberta, a conversa com o app é a de sempre. */
+function avisarHorario(ws, estado = horario()) {
+  if (!estado.dormir || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify(estado));
+}
+
 function disconnectAll() {
   for (const ws of clients.values()) {
     try { ws.close(4001, 'revoked'); } catch { ws.terminate(); }
@@ -125,7 +157,11 @@ function start(server, { listenDatabase = true } = {}) {
     ws.isAlive = true;
     printwatch.registrarPolling();
     ws.send(JSON.stringify({ type: 'ready' }));
-    log.info({ evt: 'impressao', aparelho: device.id }, 'Android conectado em tempo real');
+    const estado = horario();
+    // Fechada, o app passa só para conferir a cada 30 min: não enche o log.
+    const nivel = estado.dormir ? 'debug' : 'info';
+    log[nivel]({ evt: 'impressao', aparelho: device.id }, 'Android conectado em tempo real');
+    avisarHorario(ws, estado);
 
     ws.on('pong', () => {
       ws.isAlive = true;
@@ -133,7 +169,7 @@ function start(server, { listenDatabase = true } = {}) {
     });
     ws.on('close', () => {
       if (clients.get(device.id) === ws) clients.delete(device.id);
-      log.info({ evt: 'impressao', aparelho: device.id }, 'Android desconectado do tempo real');
+      log[horario().dormir ? 'debug' : 'info']({ evt: 'impressao', aparelho: device.id }, 'Android desconectado do tempo real');
     });
     ws.on('error', () => {});
   });
@@ -150,6 +186,12 @@ function start(server, { listenDatabase = true } = {}) {
   }, 25_000);
   heartbeat.unref();
 
+  vigiaHorario = setInterval(() => {
+    const estado = horario();
+    for (const ws of clients.values()) avisarHorario(ws, estado);
+  }, 60_000);
+  vigiaHorario.unref();
+
   // Papel avulso (2ª via, relatório, aviso) não passa pelo banco: a fila em
   // memória avisa direto, e o Android busca na hora.
   pararAvisoAvulso = require('./printqueue').aoEnfileirar(signal);
@@ -165,6 +207,8 @@ async function stop() {
   disconnectAll();
   if (heartbeat) clearInterval(heartbeat);
   heartbeat = null;
+  if (vigiaHorario) clearInterval(vigiaHorario);
+  vigiaHorario = null;
   if (reconnectTimer) clearTimeout(reconnectTimer);
   reconnectTimer = null;
   if (listener) {
@@ -176,4 +220,4 @@ async function stop() {
   wss = null;
 }
 
-module.exports = { start, stop, signal, disconnectAll, hash, PATH };
+module.exports = { start, stop, signal, disconnectAll, hash, PATH, horario, DORME_APOS_FECHAR_MS, ACORDA_ANTES_MS };
