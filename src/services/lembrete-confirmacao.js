@@ -29,6 +29,10 @@ async function verificar(agora = Date.now()) {
   if (!schedule.isOpen()) return [];
   const lembrados = [];
   for (const sess of session.abertas()) {
+    if (ANTES_DO_RESUMO.includes(sess.state)) {
+      await lembrarAntesDoResumo(sess, agora, lembrados);
+      continue;
+    }
     if (sess.state !== 'CONFIRM' || sess.lembreteConfirmacao) continue;
     if (agora - sess.lastActivity < ESPERA_MS) continue;
     if (atendimento.aberto(sess.phone)) continue;
@@ -44,6 +48,37 @@ async function verificar(agora = Date.now()) {
     }
   }
   return lembrados;
+}
+
+/**
+ * Parado antes do resumo (dono, 13/12): pediu os itens e não mandou o
+ * endereço, ou não escolheu o pagamento. Sem isto a conversa expirava calada
+ * e o carrinho sumia. Mesmas regras do lembrete do resumo — 10 minutos, uma
+ * vez, loja aberta, sem atendente — e a mensagem é a pergunta que o bot já
+ * faria em seguida. Lê a pergunta numa cópia: a conversa não muda.
+ */
+const ANTES_DO_RESUMO = ['ORDER', 'PAYMENT_METHOD'];
+
+async function lembrarAntesDoResumo(sess, agora, lembrados) {
+  if (sess.lembreteFinalizar || sess.orderId || !(sess.cart || []).length) return;
+  if (agora - sess.lastActivity < ESPERA_MS) return;
+  if (atendimento.aberto(sess.phone)) return;
+  let pergunta = null;
+  try {
+    pergunta = require('../ai/tools').mensagemColeta({ ...sess, cart: [...sess.cart] });
+  } catch (err) {
+    log.warn({ evt: 'lembrete', phone: sess.phone, err }, 'falha ao montar o lembrete de pedido aberto');
+  }
+  if (!pergunta) return;
+
+  sess.lembreteFinalizar = true;
+  try {
+    await notify.send(sess.phone, t(sess.lang || 'pt', 'lembrete_finalizar', { pergunta }));
+    lembrados.push(sess.phone);
+    log.info({ evt: 'lembrete', phone: sess.phone, estado: sess.state }, 'lembrete de pedido não finalizado enviado');
+  } catch (err) {
+    log.warn({ evt: 'lembrete', phone: sess.phone, err }, 'falha ao enviar lembrete de pedido não finalizado');
+  }
 }
 
 function start() {
