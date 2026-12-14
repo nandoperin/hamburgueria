@@ -1617,6 +1617,34 @@ function soRetirada(lang) {
   return end ? t(lang, 'guiado_so_retirada', { endereco: end }) : t(lang, 'guiado_so_retirada_sem_endereco');
 }
 
+/**
+ * "Vcs faz entrega em medefod?" (13/12, 18573286963): perguntou de UMA cidade
+ * e recebeu a lista inteira. Cidade atendida: "Sim! Entregamos em Medford,
+ * taxa…"; fora da área: "Ainda não entregamos em…". Só quando a cidade está
+ * escrita na mensagem (a leitora não inventa lugar); sem cidade, a lista.
+ */
+function respostaDaCidade(sess, lang, texto, cidadeLida) {
+  const fala = norm(texto || '');
+  const escrita = String(cidadeLida || '').trim();
+  const lida = escrita && escrita.length <= 40 && fala.includes(norm(escrita)) ? escrita : '';
+  const noTexto = delivery.extrairCidadeEndereco(texto);
+  const cidade = (noTexto || lida) ? delivery.acharCidade(noTexto || lida) : null;
+  if (cidade) {
+    const taxa = Number(cidade.delivery_fee) || 0;
+    const sim = taxa > 0
+      ? t(lang, 'guiado_entrega_cidade_sim', { cidade: cidade.label, taxa: taxa.toFixed(2) })
+      : t(lang, 'guiado_entrega_cidade_sim_gratis', { cidade: cidade.label });
+    return (sess.cart || []).length ? sim : `${sim}\n\n${oQueVaiQuerer(lang)}`;
+  }
+  const pedida = lida;
+  if (pedida) {
+    const lista = delivery.nomesDasCidades().join(', ');
+    const retirada = delivery.isPickupEnabled() ? ` ${t(lang, 'guiado_entrega_cidade_retirada')}` : '';
+    return t(lang, 'guiado_entrega_cidade_nao', { cidade: pedida, lista }) + retirada;
+  }
+  return null;
+}
+
 function tabelaDeCidades(lang) {
   return delivery.getCities().map((c) => `• ${c.label} — $${Number(c.delivery_fee).toFixed(2)}`).join('\n');
 }
@@ -1629,7 +1657,7 @@ async function repassarParaEquipe(sess, texto) {
 }
 
 /** Resposta fixa para a pergunta, ou repasse para a equipe. Nunca improviso. */
-async function responderPergunta(sess, pergunta, texto) {
+async function responderPergunta(sess, pergunta, texto, leitura = {}) {
   const lang = sess.lang || 'pt';
   switch (pergunta) {
     case 'cartao':
@@ -1638,10 +1666,17 @@ async function responderPergunta(sess, pergunta, texto) {
       // Entrega desligada no painel: só retirada (23/11), não a lista vazia.
       if (!delivery.isDeliveryEnabled()) return soRetirada(lang);
       if (sess.city) return t(lang, 'delivery_fee_city', { city: sess.city.label, fee: Number(sess.city.delivery_fee).toFixed(2) });
+      {
+        const naCidade = respostaDaCidade(sess, lang, texto, leitura.cidade);
+        if (naCidade) return naCidade;
+      }
       return `${simEntrega(lang, texto)}${t(lang, 'guiado_taxas')}\n${tabelaDeCidades(lang)}`;
-    case 'cidades':
+    case 'cidades': {
       if (!delivery.isDeliveryEnabled()) return soRetirada(lang);
+      const naCidade = respostaDaCidade(sess, lang, texto, leitura.cidade);
+      if (naCidade) return naCidade;
       return `${simEntrega(lang, texto)}${t(lang, 'guiado_taxas')}\n${tabelaDeCidades(lang)}`;
+    }
     case 'horario':
       return schedule.horarioTexto(lang);
     case 'cardapio': {
@@ -1822,7 +1857,7 @@ async function responder(sess, resultado, plano, leitura, texto, send) {
     // marcou pergunta; o "sem estoque" (ou o "qual?") já responde. Sem equipe.
     log.info({ evt: 'guiado', motivo: 'pergunta_respondida_pelo_cardapio' }, 'pergunta "outra" já respondida pelo cardápio');
   } else if (leitura.pergunta && !(leitura.pergunta === 'cartao' && leitura.pagamento === 'cartao')) {
-    partes.push(await responderPergunta(sess, leitura.pergunta, texto));
+    partes.push(await responderPergunta(sess, leitura.pergunta, texto, leitura));
   }
 
   // A próxima pergunta: primeiro o que ficou em aberto nesta mensagem, depois
