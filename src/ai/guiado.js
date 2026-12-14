@@ -1507,6 +1507,22 @@ async function aplicar(sess, plano, leitura, texto, send) {
     resultado.respostas.push(t(lang, 'guiado_so_entrega'));
     leitura.entrega = null;
   }
+  // 13/12 (17816581376): mandou só "267 highland ave" e depois "Malden", sem
+  // escrever "entrega". A trava de `definir_entrega` pede a palavra no texto;
+  // o tipo ficou em branco, a cidade foi descartada e o pedido nunca saiu —
+  // ele pagou pelo Zelle. Endereço escrito pelo cliente, ou cidade que a loja
+  // atende, com o tipo ainda em aberto, já é o pedido de entrega.
+  const enderecoSemDizerEntrega = !sess.orderType && sess.cart.length && leitura.entrega !== 'retirada' &&
+    delivery.isDeliveryEnabled() && delivery.getCities().length &&
+    (leitura.endereco || (leitura.cidade && delivery.acharCidade(leitura.cidade)));
+  if (enderecoSemDizerEntrega) {
+    await tools.executar('definir_entrega', { tipo: 'delivery' }, sess, send, {});
+    if (sess.orderType === 'delivery') {
+      leitura.entrega = null;
+      sess.escolhaItensConcluida = true;
+      sess.aguardandoMaisItens = false;
+    }
+  }
   if (leitura.entrega && sess.cart.length) {
     await tools.executar('definir_entrega', { tipo: leitura.entrega === 'entrega' ? 'delivery' : 'pickup' }, sess, send, contexto);
     sess.escolhaItensConcluida = true;
