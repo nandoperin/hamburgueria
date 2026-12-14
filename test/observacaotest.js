@@ -113,8 +113,8 @@ const espera = () => new Promise((r) => setImmediate(r));
   // provar o teto sozinho.
   const vazao = require(`${PROJECT}/src/bot/vazao`);
   for (let i = 1; i <= 12; i += 1) { vazao.zerar(); ({ r } = await falar(`observação número ${'abcdefghijklmn'[i]}`)); }
-  // #1365 já tinha 2 folhas e 2 avisos: até 5 folhas e 10 avisos no total.
-  checar(impressos.length === 3, `no máximo ${5} folhas por pedido (saíram mais 3, total 5)`);
+  // #1365 já tinha 2 folhas e 2 avisos: até 3 folhas e 10 avisos no total.
+  checar(impressos.length === 1, `no máximo ${3} folhas por pedido (saiu mais 1, total 3)`);
   checar(paraEquipe.length === 8, `no máximo ${10} avisos à equipe por pedido (mais 8, total 10)`);
   checar(/Já passei para a equipe do pedido \*#1365\*/.test(r), '   acima do teto: só "já passei"');
 

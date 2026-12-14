@@ -21,10 +21,11 @@ const JANELA_MS = 60 * 60 * 1000;
 const MAX_TEXTO = 300;
 
 // Teto por pedido, contra quem manda mensagem atrás de mensagem (revisão de
-// segurança, 13/12): até 5 folhas na cozinha; depois só o WhatsApp da equipe,
+// segurança, 13/12): até 3 folhas na cozinha (dono, 14/12: mais que isso já é
+// reclamação, não alteração); depois só o WhatsApp da equipe,
 // até 10; acima disso, só "já passei". Por número do pedido, não por sessão —
 // a sessão expira e o contador não pode recomeçar com ela.
-const MAX_IMPRESSAS = 5;
+const MAX_IMPRESSAS = 3;
 const MAX_AVISOS = 10;
 const porPedido = new Map();
 
