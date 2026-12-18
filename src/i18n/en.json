@@ -207,5 +207,6 @@
   "guiado_total_com_entrega": " (including ${taxa} delivery)",
   "observacao_anotada": "📝 Noted and passed to the team for order *#{order_id}*: \"{texto}\"\n\nFor a new order, type *0*.",
   "observacao_ja_passada": "✅ Already passed to the team for order *#{order_id}*. They will take care of it.",
+  "observacao_chegada": "Ok! 👍 Your order *#{order_id}* is with our team.",
   "observacao_anotada_pendente": "📝 Noted: \"{texto}\". I will pass it to the team with your order."
 }

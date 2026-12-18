@@ -50,6 +50,21 @@ const CORTESIA = new RegExp('^(?:(?:' + [
 // "Cobrar separado", "Zelle cada um", "cada um paga o seu" (10/12).
 const PAGAR_SEPARADO = /\b(?:(?:cobrar|cobra|cobre|pagar|paga|pagamento|pagamentos|zelle|conta|contas)\s+(?:separad[oa]s?|cada um|individual(?:mente)?)|cada (?:um|uma) (?:paga|pagar|vai pagar|faz o zelle|manda o zelle|o seu)|zelle (?:de |pra |para )?cada um|separar (?:a conta|o pagamento|os pagamentos|as contas))\b/;
 
+// Aviso de chegada (dono, 18/12: "Já estou a caminho" saiu impresso no #1435).
+// Só quando a mensagem é SÓ isso (mais cortesia): "a caminho, sem cebola"
+// continua sendo observação.
+const CHEGADA = new RegExp('\\b(?:' + [
+  '(?:eu )?(?:ja )?(?:estou|esta|to|tou|ta|t) (?:a |em |no )?caminho',
+  '(?:eu )?(?:ja )?(?:estou|to|tou|t) indo(?: ai| la| buscar| pegar)?',
+  '(?:eu )?(?:ja )?(?:estou |to |tou )?chegando(?: ai| la)?',
+  '(?:eu )?(?:ja )?cheguei',
+  '(?:eu )?(?:ja )?(?:estou|to|tou|t) (?:aqui|ai|ali)(?: (?:fora|na frente|na porta|no carro|embaixo|em frente))?',
+  '(?:eu )?(?:ja )?(?:estou )?saindo(?: agora| de casa)?',
+  '(?:eu )?chego em \\d+ ?(?:min|minutos|mins)?',
+  'a caminho', 'on my way', 'omw', 'i m here', 'im here', 'i am here', 'i m outside', 'im outside',
+  'en camino', 'ya llegue', 'llegando', 'ya estoy aqui',
+].join('|') + ')\\b', 'g');
+
 function normalizar(texto) {
   return String(texto || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ').trim();
@@ -58,6 +73,13 @@ function normalizar(texto) {
 function ehCortesia(texto) {
   const n = normalizar(texto);
   return !n || CORTESIA.test(n);
+}
+
+function ehChegada(texto) {
+  const n = normalizar(texto);
+  if (!n || !new RegExp(CHEGADA.source).test(n)) return false;
+  const resto = n.replace(CHEGADA, ' ').replace(/\s+/g, ' ').trim();
+  return !resto || CORTESIA.test(resto);
 }
 
 function ehPagarSeparado(texto) {
@@ -117,6 +139,22 @@ async function tratarPedidoFechado(sess, texto, send) {
   }
   if (ehCortesia(texto)) return false;
 
+  // "Estou a caminho": resposta curta, sem papel nem equipe.
+  if (ehChegada(texto)) {
+    log.info({ evt: 'observacao', pedido: sess.orderId, motivo: 'chegada' }, 'aviso de chegada: sem imprimir');
+    await send(t(lang, 'observacao_chegada', { order_id: sess.orderId }));
+    return true;
+  }
+
+  // "Qual é o zelle" (#1448, 15/12) estava nas perguntas do painel e saiu
+  // impresso. Antes do papel, as perguntas cadastradas (dono, 18/12).
+  const cadastrada = await require('./perguntas').escolher(sess, texto);
+  if (cadastrada) {
+    log.info({ evt: 'observacao', pedido: sess.orderId, pergunta: cadastrada.id }, 'pergunta cadastrada respondida: sem imprimir');
+    await send(cadastrada.resposta);
+    return true;
+  }
+
   const textoCurto = curto(texto);
   const foi = await encaminhar({ pedidoId: sess.orderId, phone: sess.phone, cliente: sess.name, texto: textoCurto });
   sess.observacoes = [...recentes, { n, em: Date.now() }].slice(-10);
@@ -147,5 +185,6 @@ async function aoCriarPedido(sess, order) {
   }
 }
 
-module.exports = { tratarPedidoFechado, anotarParaOPedido, aoCriarPedido, ehCortesia, ehPagarSeparado, normalizar,
+module.exports = {
+  ehChegada, tratarPedidoFechado, anotarParaOPedido, aoCriarPedido, ehCortesia, ehPagarSeparado, normalizar,
   MAX_IMPRESSAS, MAX_AVISOS };

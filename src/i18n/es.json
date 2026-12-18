@@ -207,5 +207,6 @@
   "guiado_total_com_entrega": " (ya con ${taxa} de entrega)",
   "observacao_anotada": "📝 Anoté y lo pasé al equipo del pedido *#{order_id}*: \"{texto}\"\n\nSi es un pedido nuevo, escribe *0*.",
   "observacao_ja_passada": "✅ Ya lo pasé al equipo del pedido *#{order_id}*. Ellos se encargan.",
+  "observacao_chegada": "¡Ok! 👍 Tu pedido *#{order_id}* está con el equipo.",
   "observacao_anotada_pendente": "📝 Anoté: \"{texto}\". Lo paso al equipo junto con el pedido."
 }
