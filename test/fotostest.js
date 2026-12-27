@@ -92,6 +92,12 @@ const pintar = (w, h, cor, canais = 3) => sharp({ create: { width: w, height: h,
   checar(await fotos.carregar() === 3 && fotos.doItem({ id: 'x_tudo' }).grande === b.foto.grande, 'depois de reiniciar, as fotos continuam');
   checar(fotos.doItem({ id: 'promo_x', baseItemId: 'x_tudo' }).grande === b.foto.grande, 'item da promoção usa a foto do produto de origem');
 
+  // O cardápio do site: foto só em quem tem.
+  const doSite = require(`${PROJECT}/src/services/pedidoweb`).cardapioPublico().categorias.flatMap((c) => c.itens);
+  checar(doSite.find((i) => i.id === 'x_tudo').foto.pequena === b.foto.pequena, 'cardápio do site: produto com foto leva os links');
+  const comFoto = new Set(['x_tudo', 'x_burger', 'x_salada']);
+  checar(doSite.some((i) => !i.foto) && doSite.filter((i) => i.foto).every((i) => comFoto.has(i.id) || i.promocao), '   produto sem foto sai como antes');
+
   const lista = await (await fetch(`${base}/painel/api/fotos`)).json();
   checar(Object.keys(lista.fotos).length === 3, 'o painel lista as 3 fotos');
   checar((await (await fetch(`${base}/painel/api/fotos/x_tudo`, { method: 'DELETE' })).json()).ok && !banco.has('x_tudo') && (await baixar(b.foto.grande)).r.status === 404, 'remover apaga a foto e o link');

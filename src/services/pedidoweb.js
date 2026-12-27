@@ -87,6 +87,8 @@ function precoDeHoje(item, quando) {
 
 function itemPublico(item, quando) {
   const opcoes = opcoesDoItem(item);
+  // Foto enviada pelo painel (26/12): o site mostra só quando existe.
+  const foto = require('./fotos').doItem(item);
   return {
     id: item.id,
     nome: cardapio.nome(item, 'pt'),
@@ -95,6 +97,7 @@ function itemPublico(item, quando) {
     disponivel: cardapio.disponivel(item),
     ...(promotions.itemDaPromocao(item) ? { promocao: true } : {}),
     ...(opcoes ? { opcoes } : {}),
+    ...(foto ? { foto } : {}),
   };
 }
 
