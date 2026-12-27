@@ -114,6 +114,11 @@ const pedir = async (texto, leitura, novo) => { imagens.length = 0; leituras = 0
   checar(!imagens.length && x.s.cart.length === 1, 'pedido com foto na mesma mensagem: o pedido não se perde');
   for (const f of ['vou mandar a foto do comprovante', 'mandei a foto', 'recebeu a foto?', 'posso enviar a foto?', 'tem foto do cardapio?', 'o x tudo veio errado, tem foto', 'quero um x tudo', 'x tudao', 'qual o zelle?', 'manda um x tudao e a foto dele', 'vcs fazem entrega?', 'o que vem no x tudao?', 'a foto nao abriu'])
     checar(!pf.ehPedidoDeFoto(f), 'não é pedido de foto: "' + f + '"');
+  for (const f of ['eu gostaria de ver a foto do x tudao', 'vc pode me mandar uma foto do x tudao por favor'])
+    checar(pf.ehPedidoDeFoto(f), 'frase educada: "' + f + '"');
+  const inicio = Date.now();
+  for (const p of ['quero ', 'me ver ', 'eu quero ver a ', 'pode mandar ']) { pf.ehPedidoDeFoto('tem foto ' + p.repeat(20)); pf.ehPedidoDeFoto('tem foto ' + p.repeat(5000)); }
+  checar(Date.now() - inicio < 200, 'mensagem longa e repetida não trava o bot');
   console.log('\npedidofototest: tudo certo');
   process.exit(0);
 })().catch((e) => { console.error('\x1b[31mFALHOU:', e.message, '\x1b[0m'); process.exit(1); });

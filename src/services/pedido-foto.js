@@ -13,6 +13,8 @@ const log = require('../log');
 
 const FOTOS_MAX = 3;
 const ESPERA_MS = 10 * 60 * 1000;
+// Pedido de foto é frase curta; texto longo nem chega às expressões abaixo.
+const TEXTO_MAX = 200;
 
 const norm = (s) => tools.normalizarComparacao(String(s || '')).replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -23,10 +25,11 @@ const CLIENTE_MANDA = /\b(?:vou|posso|ja|to|tou|estou|deixa eu|quer que eu|let m
 // Sinal de pedido junto da foto.
 const TEM_PEDIDO = /\b(?:\d+|sem|entrega|entregar|entregam|retirada|retirar|buscar|delivery|pickup|cancela\w*|tira|troca\w*|adiciona\w*|acrescenta\w*|coloca\w*|vou querer|me ve|me da|anota|i want|i d like|quiero pedir)\b/;
 const QUER_ALGO = /\b(?:quero|queria|gostaria|manda|mandar|mande|envia|enviar|envie)\b/;
-const VERBO_DA_FOTO = /\b(?:(?:eu|quero|queria|gostaria|de|pode|podia|poderia|podem|voce|voces|vc|vcs|por favor)\s+)*(?:me\s+)?(?:(?:ver|mandar?|mandam|mande|enviar?|enviam|envie|mostrar?|mostre|passar?|quero|queria|gostaria)\s+)+(?:me\s+|de\s+)?(?:(?:a|as|o|uma|umas|alguma|algumas)\s+)?(?=fotos?\b|fotinhas?\b|imagem\b|imagens\b)/g;
+const VERBO_DA_FOTO = /\b(?:(?:eu|de|pode|podia|poderia|podem|voce|voces|vc|vcs|por favor)\s+){0,4}(?:me\s+)?(?:(?:ver|mandar?|mandam|mande|enviar?|enviam|envie|mostrar?|mostre|passar?|quero|queria|gostaria|gostaria de)\s+){1,4}(?:me\s+|de\s+)?(?:(?:a|as|o|uma|umas|alguma|algumas)\s+)?(?=fotos?\b|fotinhas?\b|imagem\b|imagens\b)/g;
 const PEDE = /\b(?:tem|teria|teriam|tens|tiene|tienen|have|got|manda|mandar|mandam|mande|envia|enviar|enviam|envie|mostra|mostrar|mostre|ver|send|show|see|quero|queria|gostaria|pode|podem|poderia|can|could|muestra|muestrame|mandame|enviame|passa|cade)\b/;
 
 function ehPedidoDeFoto(texto) {
+  if (String(texto || '').length > TEXTO_MAX) return false;
   const n = norm(texto);
   if (!FOTO.test(n) || OUTRA_COISA.test(n) || CLIENTE_MANDA.test(n) || TEM_PEDIDO.test(n)) return false;
   if (QUER_ALGO.test(n.replace(VERBO_DA_FOTO, ' '))) return false;
