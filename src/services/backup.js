@@ -50,6 +50,7 @@ const TABELAS = [
   'customers', 'orders', 'payments',
   'bot_settings', 'item_availability', 'ai_usage',
   'config_docs', 'config_historico', 'conversas_log',
+  'item_fotos',
 ];
 
 let timer = null;

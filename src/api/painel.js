@@ -71,7 +71,7 @@ router.get('/painel', limitar({ nome: 'painel-pagina', max: 60, janelaMs: 5 * 60
   res.set(
     'Content-Security-Policy',
     `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; ` +
-      "connect-src 'self'; form-action 'none'; frame-ancestors 'none'"
+      "connect-src 'self'; img-src 'self'; form-action 'none'; frame-ancestors 'none'"
   );
   res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.set(
@@ -433,6 +433,39 @@ api.post('/exemplos/ler', async (req, res) => {
   const r = await require('../ai/leitor').ler({ lang: 'pt', cart: [], guiado: {} }, texto);
   if (!r.ok) return res.status(502).json({ erro: 'ia_indisponivel' });
   res.json({ itens: r.dados.itens, ambiguos: r.dados.ambiguos });
+});
+
+// -------------------------------------------------------- fotos dos pratos
+
+api.get('/fotos', (req, res) => {
+  res.json({ fotos: require('../services/fotos').todas() });
+});
+
+/** O arquivo vai cru. A foto vale na hora, sem o Salvar. */
+api.post(
+  '/fotos/:id',
+  limitar({ nome: 'painel-fotos', max: 60, janelaMs: 10 * 60 * 1000 }),
+  express.raw({ type: 'application/octet-stream', limit: '12mb' }),
+  async (req, res) => {
+    const fotos = require('../services/fotos');
+    try {
+      res.json({ ok: true, foto: await fotos.salvar(req.params.id, req.body) });
+    } catch (err) {
+      if (err instanceof fotos.FotoInvalida) return res.status(400).json({ erro: err.codigo });
+      log.error({ evt: 'fotos', err }, 'falha ao salvar a foto do prato');
+      res.status(500).json({ erro: 'falha_ao_salvar' });
+    }
+  }
+);
+
+api.delete('/fotos/:id', async (req, res) => {
+  try {
+    await require('../services/fotos').apagar(req.params.id);
+    res.json({ ok: true });
+  } catch (err) {
+    log.error({ evt: 'fotos', err }, 'falha ao apagar a foto do prato');
+    res.status(500).json({ erro: 'falha_ao_salvar' });
+  }
 });
 
 router.use('/painel/api', api);

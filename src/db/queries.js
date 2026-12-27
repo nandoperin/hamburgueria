@@ -1118,7 +1118,37 @@ async function apagarPedidosAntigos(desde, ate, limite = 500) {
   return { pedidos: row?.pedidos || 0, pagamentos: row?.pagamentos || 0 };
 }
 
+// --------------------------------------------------------------- item_fotos
+
+async function getFotos() {
+  const { rows } = await db.query('select item_id, versao from item_fotos');
+  return rows;
+}
+
+async function getFoto(itemId, coluna) {
+  const campo = coluna === 'grande' ? 'grande' : 'pequena';
+  const row = await primeira(`select ${campo} as foto from item_fotos where item_id = $1`, [itemId]);
+  return row?.foto || null;
+}
+
+async function salvarFoto({ itemId, versao, grande, pequena }) {
+  await db.query(
+    `insert into item_fotos (item_id, versao, grande, pequena) values ($1, $2, $3, $4)
+     on conflict (item_id) do update
+       set versao = excluded.versao, grande = excluded.grande, pequena = excluded.pequena, criada_em = now()`,
+    [itemId, versao, grande, pequena]
+  );
+}
+
+async function apagarFoto(itemId) {
+  await db.query('delete from item_fotos where item_id = $1', [itemId]);
+}
+
 module.exports = {
+  getFotos,
+  getFoto,
+  salvarFoto,
+  apagarFoto,
   apagarPedidosAntigos,
   ping,
   getSetting,

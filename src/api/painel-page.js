@@ -50,6 +50,8 @@ label{font-size:.8rem;color:var(--suave);display:flex;align-items:center;gap:.3r
   color:var(--tinta);cursor:pointer}
 .mini{background:none;border:none;color:var(--suave);cursor:pointer;font-size:1.1rem;padding:.2rem .4rem}
 .mini:hover{color:var(--erro)}
+.foto-mini{width:40px;height:40px;border-radius:8px;object-fit:cover;display:block}
+.foto-grande{width:100%;max-width:320px;border-radius:12px;display:block}
 .add{background:none;border:1px dashed var(--linha);color:var(--suave);border-radius:10px;
   padding:.5rem 1rem;cursor:pointer;font:inherit;font-size:.85rem;width:100%;margin-top:.3rem}
 .barra{position:fixed;bottom:0;left:0;right:0;background:var(--card);
@@ -170,6 +172,9 @@ async function abrir(nome) {
   // está nela (08/11: o X Bacon recriado deixou a promoção sem produto-base).
   if (nome === 'menu') {
     try { window.__promoDoMenu = (await api('/config/promotions')).doc; } catch (e) { window.__promoDoMenu = null; }
+  }
+  if (nome === 'menu') {
+    try { window.__fotos = (await api('/fotos')).fotos || {}; } catch (e) { window.__fotos = {}; }
   }
   ABAS[nome][1](main);
 }
@@ -438,6 +443,73 @@ function renderMenu(main) {
   main.replaceChildren(...nos);
 }
 
+const ERROS_FOTO = {
+  sem_arquivo: 'Escolha uma foto primeiro.',
+  arquivo_grande: 'A foto é muito grande. O limite é 12 MB.',
+  formato: 'Use uma foto JPG, PNG ou WEBP.',
+  imagem_invalida: 'Não consegui abrir esta foto. Tente outra.',
+  salve_antes: 'Este prato ainda não foi salvo. Clique em Salvar e envie a foto depois.',
+  muitas_fotos: 'O limite de 200 fotos foi atingido. Apague alguma antes.',
+};
+
+const TEXTOS_FOTO = {
+  titulo: 'Foto do prato', enviar: 'Enviar foto', trocar: 'Trocar foto', remover: 'Remover foto', cls: 'foto-grande',
+  salva: 'Foto salva ✓', removida: 'Foto removida ✓', pergunta: 'Remover a foto de',
+};
+
+/** Foto do prato: vale na hora, sem o Salvar. */
+function blocoDaFoto(item, mini, t = TEXTOS_FOTO) {
+  const bloco = el('div', {});
+  const msg = el('p', { cls: 'explica' });
+  const arquivo = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', style: 'display:none' });
+  const falar = (texto, erro) => { msg.textContent = texto; msg.className = 'explica ' + (erro ? 'err' : 'ok'); };
+  const caminho = '/painel/api/fotos/' + encodeURIComponent(item.id);
+
+  const mandar = async (opcoes) => {
+    const r = await fetch(caminho, { credentials: 'same-origin', ...opcoes });
+    if (r.status === 401) return { erro: 'sessao' };
+    return (await r.json().catch(() => null)) || { erro: r.status === 413 ? 'arquivo_grande' : '' };
+  };
+  const erroDaFoto = (r) => r?.erro === 'sessao' ? 'Sessão expirada. Peça !painel de novo.'
+    : ERROS_FOTO[r?.erro] || 'Não consegui salvar agora. Tente de novo.';
+
+  function desenhar() {
+    const foto = (window.__fotos || {})[item.id];
+    mini.replaceChildren(foto ? el('img', { src: foto.pequena, alt: '', cls: 'foto-mini' }) : '');
+    bloco.replaceChildren(...[
+      el('h2', {}, t.titulo),
+      foto ? el('img', { src: foto.grande, alt: t.titulo + ': ' + (item.name?.pt || item.id), cls: t.cls }) : null,
+      arquivo, botao,
+      foto ? el('button', { cls: 'add', onclick: remover }, t.remover) : null,
+      msg,
+    ].filter(Boolean));
+    botao.textContent = foto ? t.trocar : t.enviar;
+  }
+  const botao = el('button', { cls: 'add', onclick: () => arquivo.click() });
+  arquivo.onchange = async () => {
+    const f = arquivo.files[0];
+    arquivo.value = '';
+    if (!f) return;
+    if (f.size > 12 * 1024 * 1024) return falar(ERROS_FOTO.arquivo_grande, true);
+    botao.disabled = true; botao.textContent = 'Enviando…'; msg.textContent = '';
+    const r = await mandar({ method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).catch(() => null);
+    botao.disabled = false;
+    if (r?.ok) window.__fotos = { ...window.__fotos, [item.id]: r.foto };
+    desenhar();
+    if (r?.ok) falar(t.salva);
+    else falar(erroDaFoto(r), true);
+  };
+  const remover = async () => {
+    if (!confirm(t.pergunta + ' "' + (item.name?.pt || item.id) + '"?')) return;
+    const r = await mandar({ method: 'DELETE' }).catch(() => null);
+    if (!r?.ok) return falar(erroDaFoto(r), true);
+    const resto = { ...window.__fotos }; delete resto[item.id]; window.__fotos = resto;
+    desenhar(); falar(t.removida);
+  };
+  desenhar();
+  return bloco;
+}
+
 function cardItem(cat, item, ings) {
   const card = el('div', { cls: 'card' });
 
@@ -451,8 +523,9 @@ function cardItem(cat, item, ings) {
   dispo.checked = item.available !== false;
   dispo.onchange = () => { item.available = dispo.checked; marcarSujo(); };
 
+  const mini = el('span', {});
   card.append(el('div', { cls: 'linha' },
-    nome, preco, el('label', {}, dispo, 'à venda'),
+    mini, nome, preco, el('label', {}, dispo, 'à venda'),
     el('button', { cls: 'mini', title: 'detalhes',
       onclick: () => card.classList.toggle('aberto') }, '▾'),
     el('button', { cls: 'mini', title: 'remover', onclick: () => {
@@ -472,7 +545,7 @@ function cardItem(cat, item, ings) {
   const desc = el('textarea', { placeholder: 'Descrição que o cliente vê' });
   desc.value = item.description?.pt || '';
   desc.oninput = () => { item.description = { ...item.description, pt: desc.value }; marcarSujo(); };
-  det.append(desc);
+  det.append(desc, blocoDaFoto(item, mini));
 
   // Como o cliente chama o produto no WhatsApp ("coca", "macarrao"). É o que
   // deixa o bot aceitar a palavra curta sem pedir pra repetir.

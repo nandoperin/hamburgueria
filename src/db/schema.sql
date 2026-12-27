@@ -248,6 +248,16 @@ CREATE TRIGGER orders_notify_printer_paid
 AFTER INSERT OR UPDATE OF status ON orders
 FOR EACH ROW EXECUTE FUNCTION notify_printer_order_paid();
 
+-- Foto de cada prato, enviada pelo painel. Fica no banco porque o disco do
+-- Railway é apagado a cada deploy. Já reduzida: a grande e a miniatura.
+CREATE TABLE IF NOT EXISTS item_fotos (
+  item_id   TEXT PRIMARY KEY,
+  versao    TEXT NOT NULL,
+  grande    BYTEA NOT NULL,
+  pequena   BYTEA NOT NULL,
+  criada_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Indices
 CREATE INDEX IF NOT EXISTS idx_customers_email
   ON customers(email) WHERE email IS NOT NULL;

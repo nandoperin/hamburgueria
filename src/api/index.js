@@ -3,6 +3,7 @@ const path = require('path');
 
 const metaWebhook = require('./webhooks/meta');
 const cardapio = require('./cardapio');
+const fotos = require('./fotos');
 const painel = require('./painel');
 const pareamento = require('./pareamento');
 const printerAgent = require('./printer-agent');
@@ -26,6 +27,7 @@ app.disable('x-powered-by');
 // docs/OPERACAO.md.
 app.use(metaWebhook);
 app.use(cardapio);
+app.use(fotos);
 app.use(painel);
 app.use(pareamento);
 app.use(printerAgent);

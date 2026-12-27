@@ -83,9 +83,9 @@ window.__promoDoMenu = { category: { items: [
   { id: 'promo_terca_quarta_x_bacon', base_item_id: 'xbacon', name: { pt: 'X Bacon — preço promocional' } },
   { id: 'promo_terca_quarta_3_x_bacon', base_item_id: 'xbacon', name: { pt: '3 X Bacon — preço promocional' } },
 ] } };
-const { cardItem } = new Function('el', 'window', 'marcarSujo', 'renderMenu', 'document', 'confirm', 'listaIng', 'money',
+const { cardItem } = new Function('el', 'window', 'marcarSujo', 'renderMenu', 'document', 'confirm', 'listaIng', 'money', 'blocoDaFoto',
   `${pegar('cardItem')}\nreturn { cardItem };`)(
-  el, window, () => {}, () => {}, document, (m) => { mensagens.push(m); return false; }, () => no('ings'), (v) => '$' + v);
+  el, window, () => {}, () => {}, document, (m) => { mensagens.push(m); return false; }, () => no('ings'), (v) => '$' + v, () => no('foto'));
 const cat = { id: 'sanduiches', items: [{ id: 'xbacon', name: { pt: 'X bacon' } }, { id: 'x_tudo', name: { pt: 'X Tudo' } }] };
 const clicarX = (item) => achar(cardItem(cat, item, []), (n) => n.tag === 'button' && n.props.title === 'remover')[0].onclick();
 clicarX(cat.items[0]);
