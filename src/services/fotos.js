@@ -102,7 +102,22 @@ async function ler(itemId, tamanho, versao) {
   return db().getFoto(itemId, tamanho === 'g' ? 'grande' : 'pequena');
 }
 
+/** Manda a foto no WhatsApp. false = não tem foto ou não saiu; quem chama responde em texto. */
+async function enviar(phone, item, legenda) {
+  const id = idComFoto(item);
+  if (!id) return false;
+  try {
+    const buffer = await ler(id, 'g', versoes.get(id));
+    if (!buffer) return false;
+    return await require('../bot/notify').sendImage(phone, { buffer, mimetype: TIPO, caption: legenda }) === true;
+  } catch (err) {
+    log.warn({ evt: 'fotos', item: id, err: err.message }, 'foto do prato não foi enviada');
+    return false;
+  }
+}
+
 module.exports = {
+  enviar,
   carregar, reduzir, salvar, apagar, doItem, todas, ler,
   tem: (item) => Boolean(idComFoto(item)), FotoInvalida, MAX_BYTES, MAX_FOTOS, TIPO,
 };

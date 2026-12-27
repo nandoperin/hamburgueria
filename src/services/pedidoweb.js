@@ -333,6 +333,7 @@ function orcar(corpo) {
 
 module.exports = {
   cardapioPublico,
+  precoDeHoje,
   montarPedido,
   orcar,
   normalizarTelefone,

@@ -331,6 +331,9 @@ async function rotear(phone, text, send, opcoes = {}) {
     return;
   }
 
+  // "Tem foto do X Tudão?": manda a foto do painel, sem mexer no pedido (dono, 26/12).
+  if (await require('../services/pedido-foto').tratar(sess, body, send)) return;
+
   if (BATATA_FRITA_RE.test(body)) {
     // O menu digital é o site (dono, 07/11): o catálogo do WhatsApp falha desde
     // 08/10. Com o site desligado, o link do catálogo de antes.
