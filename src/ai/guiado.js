@@ -680,6 +680,43 @@ function somenteQuantidade(sess, leitura, texto) {
   log.info({ evt: 'guiado', motivo: 'somente_quantidade', qtd }, '"somente N": quantidade ajustada');
 }
 
+// "Salada" é alface e tomate (definição do dono). "x salada não" é o lanche, não
+// o ingrediente; e "no salada" fica de fora: em português é "no X Salada".
+const SALADA = ['alface', 'tomate'];
+const SEM_SALADA = new RegExp(
+  '\\b(?:sem|tira|tirar|tire|retira|retirar|retire|remove|remover|nao quero|nao coloca|nao poe|sin|without)\\s+' +
+  '(?:(?:a|as|toda a|nada de|nenhuma|the|la)\\s+)?(?:saladas?|salad|ensalada)\\b' +
+  '|\\b(?:no|hold the)\\s+salad\\b|(?<!\\b(?:x|egg)[\\s-])\\bsaladas?\\s+nao\\b');
+const FICA = (id) => new RegExp('\\b(?:com|so|somente|deixa|deixe|mantem|menos|mas|with|con)\\s+(?:o\\s+|a\\s+)?' + id + '\\b');
+
+/**
+ * "Sem salada" tira alface E tomate. A leitora mandava só alface e o lanche
+ * saía com tomate (23 a 26/12, 3 clientes). Vale só para o lanche cujo trecho
+ * diz isso: em "1 xtudao sem salada 1 xtudao sem batata" o segundo não muda.
+ */
+function semSalada(leitura, texto) {
+  const fala = norm(texto);
+  if (!SEM_SALADA.test(fala)) return;
+  const alvos = [
+    ...leitura.itens.map((lido) => ({ lido, item: produtoPeloId(lido.produto) })),
+    ...leitura.correcoes.filter((c) => c.acao === 'alterar')
+      .map((lido) => ({ lido, item: cardapio.itemById(produtoDaLinha({ id: lido.linha })) })),
+  ].filter(({ item }) => item && ehLanche(item));
+  for (const { lido, item } of alvos) {
+    const sem = lido.sem || [];
+    // "2 x tudo e 1 hamburgao, todos sem salada": o trecho não traz a salada,
+    // mas a leitora pôs alface sem o cliente ter falado em alface.
+    const veioDaSalada = sem.some((id) => SALADA.includes(id) && !fala.includes(id));
+    if (alvos.length > 1 && !SEM_SALADA.test(norm(lido.trecho || '')) && !veioDaSalada) continue;
+    const trecho = alvos.length > 1 ? norm(lido.trecho || '') : fala;
+    const leva = new Set(modifiers.removiveis(item, 'pt').map((i) => i.id));
+    const tira = SALADA.filter((id) => leva.has(id) && !(lido.com || []).includes(id) && !FICA(id).test(trecho));
+    if (!tira.length) continue;
+    lido.sem = [...new Set([...sem.filter((id) => !SALADA.includes(id) || leva.has(id)), ...tira])];
+    log.info({ evt: 'guiado', motivo: 'sem_salada', produto: item.id, leu: sem, sem: lido.sem }, '"sem salada": alface e tomate');
+  }
+}
+
 function validar(sess, leitura, texto, { citada = '' } = {}) {
   const lang = sess.lang || 'pt';
   const plano = { itens: [], correcoes: [], avisos: [], ambiguos: [], alvos: [], preparos: [] };
@@ -687,6 +724,7 @@ function validar(sess, leitura, texto, { citada = '' } = {}) {
   avisoSoLata(plano, leitura, texto, lang, sess);
   retirarDoPedido(sess, leitura, texto);
   somenteQuantidade(sess, leitura, texto);
+  semSalada(leitura, texto);
   // "Cobrar separado" / "Zelle cada um" (#1365, 10/12): anota e segue para a
   // equipe e a cozinha junto com o pedido. O pedido em si não muda.
   const obs = require('../services/observacao-pedido');
